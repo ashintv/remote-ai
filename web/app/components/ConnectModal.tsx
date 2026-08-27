@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, type ChangeEvent } from "react";
 import { Copy, Check, Terminal, Wifi, ArrowRight, X, AlertCircle, Eye, EyeOff, KeyRound } from "lucide-react";
 import { requestRoomToken } from "../lib/socketClient";
 
@@ -17,7 +17,9 @@ type RealtimeProviderId = "relay" | "livekit" | "ably" | "pusher" | "custom";
 const REALTIME_PROVIDERS: Array<{
   id: RealtimeProviderId;
   label: string;
+  rank: "🥇" | "🥈" | "🥉" | "4" | "5";
   bestFor: string;
+  credentialsHint: string;
   defaultHttpUrl?: string;
   defaultWsUrl: string;
   supportsRelayRoomApi: boolean;
@@ -25,7 +27,9 @@ const REALTIME_PROVIDERS: Array<{
   {
     id: "relay",
     label: "Built-in Relay",
+    rank: "4",
     bestFor: "Default local setup",
+    credentialsHint: "Auto API key + room tokens",
     defaultHttpUrl: "http://localhost:4000",
     defaultWsUrl: "ws://localhost:4000/socket",
     supportsRelayRoomApi: true,
@@ -33,28 +37,36 @@ const REALTIME_PROVIDERS: Array<{
   {
     id: "livekit",
     label: "LiveKit",
+    rank: "🥇",
     bestFor: "Rich realtime",
+    credentialsHint: "LiveKit room + access tokens",
     defaultWsUrl: "wss://your-project.livekit.cloud",
     supportsRelayRoomApi: false,
   },
   {
     id: "ably",
     label: "Ably",
+    rank: "🥈",
     bestFor: "Pure realtime messaging",
+    credentialsHint: "Ably token auth / API key",
     defaultWsUrl: "wss://realtime.ably.io",
     supportsRelayRoomApi: false,
   },
   {
     id: "pusher",
     label: "Pusher",
+    rank: "🥉",
     bestFor: "Simple WebSocket apps",
+    credentialsHint: "Channel auth token",
     defaultWsUrl: "wss://ws-<cluster>.pusher.com/app/<app-key>",
     supportsRelayRoomApi: false,
   },
   {
     id: "custom",
     label: "Custom",
+    rank: "5",
     bestFor: "Bring your own endpoint",
+    credentialsHint: "Custom signed token",
     defaultWsUrl: "wss://your-realtime-endpoint",
     supportsRelayRoomApi: false,
   },
@@ -98,7 +110,11 @@ export function ConnectModal({
   });
   const [customToken, setCustomToken] = useState(() => {
     if (typeof window === "undefined") return "";
-    return localStorage.getItem("rai_realtime_token") || "";
+    return localStorage.getItem("rai_realtime_web_token") || localStorage.getItem("rai_realtime_token") || "";
+  });
+  const [customCliToken, setCustomCliToken] = useState(() => {
+    if (typeof window === "undefined") return "";
+    return localStorage.getItem("rai_realtime_cli_token") || "";
   });
   const [apiKey, setApiKey] = useState<string>(() => {
     if (typeof window === "undefined") return "";
@@ -148,6 +164,7 @@ export function ConnectModal({
     try {
       localStorage.setItem("rai_realtime_provider", provider);
       localStorage.setItem("rai_relay_ws_url", relayWsUrl);
+      localStorage.setItem("rai_realtime_room_id", roomIdInput.trim());
 
       if (selectedProvider.supportsRelayRoomApi) {
         localStorage.setItem("rai_relay_http_url", relayHttpUrl);
@@ -160,6 +177,7 @@ export function ConnectModal({
       } else {
         const roomId = roomIdInput.trim();
         const token = customToken.trim();
+        const cliToken = customCliToken.trim() || token;
 
         if (!roomId) {
           throw new Error("Room Identifier is required for non-relay providers");
@@ -168,6 +186,8 @@ export function ConnectModal({
           throw new Error("Connection token is required for non-relay providers");
         }
 
+        localStorage.setItem("rai_realtime_web_token", token);
+        localStorage.setItem("rai_realtime_cli_token", cliToken);
         localStorage.setItem("rai_realtime_token", token);
         setCreatedToken(null);
         onConnectRoom(roomId, token, relayWsUrl);
@@ -183,7 +203,32 @@ export function ConnectModal({
     ? createdToken
       ? `npm --prefix cli start -- --token "${createdToken}" --relay "${relayWsUrl}"`
       : `npm --prefix cli start -- --api-key "${apiKey || "<api_key>"}" --relay "${relayWsUrl}"`
-    : `npm --prefix cli start -- --token "${customToken || "<token>"}" --room "${roomIdInput || "<room_id>"}" --relay "${relayWsUrl}"`;
+    : `npm --prefix cli start -- --token "${customCliToken || customToken || "<cli_token>"}" --room "${roomIdInput || "<room_id>"}" --relay "${relayWsUrl}"`;
+
+  const handleProviderConfigUpload = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    try {
+      const text = await file.text();
+      const parsed = JSON.parse(text) as {
+        wsUrl?: string;
+        roomId?: string;
+        webToken?: string;
+        cliToken?: string;
+      };
+
+      if (parsed.wsUrl) setRelayWsUrl(parsed.wsUrl);
+      if (parsed.roomId) setRoomIdInput(parsed.roomId);
+      if (parsed.webToken) setCustomToken(parsed.webToken);
+      if (parsed.cliToken) setCustomCliToken(parsed.cliToken);
+      setError(null);
+    } catch {
+      setError("Invalid provider config file. Expected JSON with wsUrl/roomId/webToken/cliToken.");
+    } finally {
+      e.target.value = "";
+    }
+  };
 
   const handleCopyCommand = async () => {
     await navigator.clipboard.writeText(cliCommand);
@@ -235,25 +280,35 @@ export function ConnectModal({
         <div className="space-y-2 text-xs">
           <div>
             <label className="block text-zinc-400 mb-1 text-[11px]">Realtime Provider:</label>
-            <select
-              value={provider}
-              onChange={(e) => {
-                const nextProvider = e.target.value as RealtimeProviderId;
-                const config = getProviderConfig(nextProvider);
-                setProvider(nextProvider);
-                setRelayWsUrl(config.defaultWsUrl);
-                if (config.defaultHttpUrl) setRelayHttpUrl(config.defaultHttpUrl);
-                setError(null);
-                setCreatedToken(null);
-              }}
-              className="w-full rounded-xl bg-[#0e0e11] border border-white/[0.08] px-3 py-2 text-xs text-zinc-200 outline-none"
-            >
-              {REALTIME_PROVIDERS.map((option, index) => (
-                <option key={option.id} value={option.id}>
-                  {`${index + 1}. ${option.label} — ${option.bestFor}`}
-                </option>
+            <div className="overflow-hidden rounded-xl border border-white/[0.08]">
+              <div className="grid grid-cols-[48px_1fr_1fr] bg-[#0e0e11] px-3 py-2 text-[11px] text-zinc-500">
+                <span>#</span>
+                <span>Provider</span>
+                <span>Best for</span>
+              </div>
+              {REALTIME_PROVIDERS.map((option) => (
+                <button
+                  key={option.id}
+                  type="button"
+                  onClick={() => {
+                    const config = getProviderConfig(option.id);
+                    setProvider(option.id);
+                    setRelayWsUrl(config.defaultWsUrl);
+                    if (config.defaultHttpUrl) setRelayHttpUrl(config.defaultHttpUrl);
+                    setError(null);
+                    setCreatedToken(null);
+                  }}
+                  className={`grid w-full grid-cols-[48px_1fr_1fr] items-center border-t border-white/[0.06] px-3 py-2 text-left text-xs transition-colors ${
+                    provider === option.id ? "bg-white/[0.06] text-white" : "hover:bg-white/[0.03] text-zinc-300"
+                  }`}
+                >
+                  <span>{option.rank}</span>
+                  <span>{option.label}</span>
+                  <span className="text-zinc-400">{option.bestFor}</span>
+                </button>
               ))}
-            </select>
+            </div>
+            <p className="mt-1 text-[11px] text-zinc-500">{selectedProvider.credentialsHint}</p>
           </div>
 
           <div>
@@ -294,15 +349,38 @@ export function ConnectModal({
           </div>
 
           {!selectedProvider.supportsRelayRoomApi && (
-            <div>
-              <label className="block text-zinc-400 mb-1 text-[11px]">Connection Token:</label>
-              <input
-                type="text"
-                value={customToken}
-                onChange={(e) => setCustomToken(e.target.value)}
-                placeholder="Paste provider-issued token"
-                className="w-full rounded-xl bg-[#0e0e11] border border-white/[0.08] px-3 py-1.5 text-xs text-zinc-300 font-mono outline-none"
-              />
+            <div className="space-y-2">
+              <div>
+                <label className="block text-zinc-400 mb-1 text-[11px]">Web Token:</label>
+                <input
+                  type="text"
+                  value={customToken}
+                  onChange={(e) => setCustomToken(e.target.value)}
+                  placeholder="Paste provider token for web session"
+                  className="w-full rounded-xl bg-[#0e0e11] border border-white/[0.08] px-3 py-1.5 text-xs text-zinc-300 font-mono outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="block text-zinc-400 mb-1 text-[11px]">CLI Token (optional):</label>
+                <input
+                  type="text"
+                  value={customCliToken}
+                  onChange={(e) => setCustomCliToken(e.target.value)}
+                  placeholder="Optional separate token for CLI"
+                  className="w-full rounded-xl bg-[#0e0e11] border border-white/[0.08] px-3 py-1.5 text-xs text-zinc-300 font-mono outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="block text-zinc-400 mb-1 text-[11px]">Upload Provider Config JSON:</label>
+                <input
+                  type="file"
+                  accept="application/json,.json"
+                  onChange={handleProviderConfigUpload}
+                  className="w-full rounded-xl bg-[#0e0e11] border border-white/[0.08] px-3 py-1.5 text-xs text-zinc-300 outline-none"
+                />
+              </div>
             </div>
           )}
         </div>

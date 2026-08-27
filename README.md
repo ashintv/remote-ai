@@ -134,6 +134,11 @@ npm run dev
    - **Built-in Relay** (default local setup)
    - **LiveKit**, **Ably**, **Pusher**, or **Custom** (bring your own relay-compatible endpoint + token)
 4. For Built-in Relay, view or copy your auto-generated API Key.
+5. For non-relay providers, set:
+   - Room ID
+   - Web token
+   - Optional CLI token
+   - Optional uploaded JSON config (`wsUrl`, `roomId`, `webToken`, `cliToken`)
 
 ---
 
