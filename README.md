@@ -25,28 +25,28 @@
 ## 📸 Screenshots & Interface
 
 <div align="center">
-  <img src="assets/Screenshot%202026-08-27%20at%2011.40.56%20PM.png" alt="Remote AI Dashboard" width="100%" />
+  <img src="assets/dashboard.png" alt="Remote AI Dashboard" width="100%" />
   <p><em>Real-time Workspaces Dashboard: Auto-discovering live CLI runners across multiple machines with active uptime tickers and working directory breadcrumbs.</em></p>
 </div>
 
 <br/>
 
 <div align="center">
-  <img src="assets/Screenshot%202026-08-27%20at%2011.41.04%20PM.png" alt="Remote AI Chat Interface" width="100%" />
+  <img src="assets/chat-interface.png" alt="Remote AI Chat Interface" width="100%" />
   <p><em>Remote Chat Interface: Multi-agent switcher (Bob / Agy), live streaming code output, tool invocation outputs, and inline skill autocomplete.</em></p>
 </div>
 
 <br/>
 
 <div align="center">
-  <img src="assets/Screenshot%202026-08-27%20at%2011.41.26%20PM.png" alt="Relay Connection Modal" width="80%" />
+  <img src="assets/connect-modal.png" alt="Relay Connection Modal" width="80%" />
   <p><em>One-Click Connect: Auto-generated masked API keys and ready-to-run CLI startup commands.</em></p>
 </div>
 
 <br/>
 
 <div align="center">
-  <img src="assets/Screenshot%202026-08-27%20at%2011.41.41%20PM.png" alt="Permissions Checklist" width="80%" />
+  <img src="assets/permissions-checklist.png" alt="Permissions Checklist" width="80%" />
   <p><em>Granular Safety Gates: Enforce runtime permissions directly from the browser before agent actions execute on your remote machine.</em></p>
 </div>
 
