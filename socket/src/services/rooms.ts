@@ -3,8 +3,60 @@ import { Logger } from "./logger.js";
 
 const logger = new Logger(import.meta.url);
 
-// ─── Types ────────────────────────────────────────────────────────────────────
+// ─── Agent capability types ───────────────────────────────────────────────────
 
+export interface AgentSkill {
+  name: string;
+  description: string;
+}
+
+export interface AgentMode {
+  id: string;
+  label: string;
+}
+
+export interface AgentMcp {
+  name: string;
+  description: string;
+}
+
+export interface AgentCommand {
+  flag: string;
+  description: string;
+}
+
+export interface Permission {
+  read_files: boolean;
+  write_files: boolean;
+  run_commands: boolean;
+  use_mcps: boolean;
+  allowed_skills: string[]; // ["*"] = all
+  allowed_modes: string[];  // ["*"] = all
+}
+
+export const DEFAULT_PERMISSIONS: Permission = {
+  read_files: true,
+  write_files: true,
+  run_commands: false,
+  use_mcps: true,
+  allowed_skills: ["*"],
+  allowed_modes: ["*"],
+};
+
+export interface AgentCapabilities {
+  version: string;
+  skills: AgentSkill[];
+  modes: AgentMode[];
+  mcps: AgentMcp[];
+  commands: AgentCommand[];
+  supports_skill_flag: boolean; // if false → skill injected as prompt prefix
+  active_mode: string;          // current dropdown selection, default "agent"
+  permissions: Permission;
+}
+
+// ─── Core types ───────────────────────────────────────────────────────────────
+
+export type AgentName = "agy" | "bob";
 export type ClientType = "cli" | "web";
 
 export interface Connection {
@@ -16,6 +68,7 @@ export interface Room {
   room_id: string;
   cli_connection: Connection;
   web_connection: Connection;
+  agents: Partial<Record<AgentName, AgentCapabilities>>;
   created_at: number;
 }
 
@@ -26,11 +79,22 @@ export function createRoom(room_id: string): Room {
     room_id,
     cli_connection: { socket: null, status: "disconnected" },
     web_connection: { socket: null, status: "disconnected" },
+    agents: {},
     created_at: Date.now(),
   };
 }
 
-// ─── RoomStore interface ───────────────────────────────────────────────────────
+// ─── Permission helpers ───────────────────────────────────────────────────────
+
+export function isSkillAllowed(perms: Permission, skill: string): boolean {
+  return perms.allowed_skills.includes("*") || perms.allowed_skills.includes(skill);
+}
+
+export function isModeAllowed(perms: Permission, mode: string): boolean {
+  return perms.allowed_modes.includes("*") || perms.allowed_modes.includes(mode);
+}
+
+// ─── RoomStore interface ──────────────────────────────────────────────────────
 
 export interface RoomStore {
   get(room_id: string): Promise<Room | null>;

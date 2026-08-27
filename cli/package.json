@@ -1,0 +1,27 @@
+{
+  "name": "remote-ai-cli",
+  "version": "1.0.0",
+  "description": "Remote AI CLI — pipes prompts from web UI to local AI agents via relay",
+  "type": "module",
+  "main": "dist/cli.js",
+  "bin": {
+    "remote-ai": "./dist/cli.js"
+  },
+  "scripts": {
+    "build": "tsc",
+    "dev": "tsc --watch",
+    "start": "node dist/cli.js",
+    "test:bob": "npm run build && node --test tests/test_cli_bob.mjs",
+    "test:agy": "npm run build && node --test tests/test_cli_agy.mjs",
+    "test": "npm run build && node --test tests/test_cli_bob.mjs tests/test_cli_agy.mjs"
+  },
+  "dependencies": {
+    "winston": "^3.19.0",
+    "ws": "^8.18.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "@types/ws": "^8.5.14",
+    "typescript": "^5.8.0"
+  }
+}
