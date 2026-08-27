@@ -295,8 +295,15 @@ export default function ChatPage({ params }: { params: Promise<{ sessionId: stri
 
     async function autoConnect() {
       try {
-        const relayHttpUrl = "http://localhost:4000";
-        const relayWsUrl = "ws://localhost:4000/socket";
+        const savedProvider = typeof window !== "undefined" ? localStorage.getItem("rai_realtime_provider") || "relay" : "relay";
+        if (savedProvider !== "relay") return;
+
+        const relayHttpUrl =
+          typeof window !== "undefined" ? localStorage.getItem("rai_relay_http_url") || "http://localhost:4000" : "http://localhost:4000";
+        const relayWsUrl =
+          typeof window !== "undefined"
+            ? localStorage.getItem("rai_relay_ws_url") || "ws://localhost:4000/socket"
+            : "ws://localhost:4000/socket";
         const roomId = session.roomId || sessionId;
         const savedKey = typeof window !== "undefined" ? localStorage.getItem("rai_active_api_key") || undefined : undefined;
 
