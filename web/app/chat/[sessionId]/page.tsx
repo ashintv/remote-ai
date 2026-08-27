@@ -295,8 +295,29 @@ export default function ChatPage({ params }: { params: Promise<{ sessionId: stri
 
     async function autoConnect() {
       try {
-        const relayHttpUrl = "http://localhost:4000";
-        const relayWsUrl = "ws://localhost:4000/socket";
+        const savedProvider = typeof window !== "undefined" ? localStorage.getItem("rai_realtime_provider") || "relay" : "relay";
+        if (savedProvider !== "relay") {
+          const wsUrl =
+            typeof window !== "undefined"
+              ? localStorage.getItem("rai_relay_ws_url") || "ws://localhost:4000/socket"
+              : "ws://localhost:4000/socket";
+          const roomId = (typeof window !== "undefined" ? localStorage.getItem("rai_realtime_room_id") : null) || session.roomId || sessionId;
+          const token =
+            (typeof window !== "undefined"
+              ? localStorage.getItem("rai_realtime_web_token") || localStorage.getItem("rai_realtime_token")
+              : null) || "";
+
+          if (!token) return;
+          connectToSocketRoom(roomId, token, wsUrl);
+          return;
+        }
+
+        const relayHttpUrl =
+          typeof window !== "undefined" ? localStorage.getItem("rai_relay_http_url") || "http://localhost:4000" : "http://localhost:4000";
+        const relayWsUrl =
+          typeof window !== "undefined"
+            ? localStorage.getItem("rai_relay_ws_url") || "ws://localhost:4000/socket"
+            : "ws://localhost:4000/socket";
         const roomId = session.roomId || sessionId;
         const savedKey = typeof window !== "undefined" ? localStorage.getItem("rai_active_api_key") || undefined : undefined;
 

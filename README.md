@@ -129,7 +129,16 @@ npm install
 npm run dev
 ```
 1. Open [`http://localhost:3000`](http://localhost:3000) in your browser.
-2. Sign in and open the **Connect Modal** to view or copy your auto-generated API Key.
+2. Sign in and open the **Connect Modal**.
+3. Choose a realtime provider:
+   - **Built-in Relay** (default local setup)
+   - **LiveKit**, **Ably**, **Pusher**, or **Custom** (bring your own relay-compatible endpoint + token)
+4. For Built-in Relay, view or copy your auto-generated API Key.
+5. For non-relay providers, set:
+   - Room ID
+   - Web token
+   - Optional CLI token
+   - Optional uploaded JSON config (`wsUrl`, `roomId`, `webToken`, `cliToken`)
 
 ---
 
@@ -146,6 +155,14 @@ npm --prefix cli start -- \
   --api-key "rai_live_YOUR_API_KEY" \
   --dir "/path/to/project" \
   --relay "ws://localhost:4000/socket"
+```
+
+*For non-relay providers, use an explicit token:*
+```bash
+npm --prefix cli start -- \
+  --token "PROVIDER_TOKEN" \
+  --room "room_demo" \
+  --relay "wss://your-realtime-endpoint"
 ```
 
 Once started:
