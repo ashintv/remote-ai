@@ -69,17 +69,36 @@ export interface Room {
   cli_connection: Connection;
   web_connection: Connection;
   agents: Partial<Record<AgentName, AgentCapabilities>>;
+  user_email?: string | undefined;
+  device?: string | undefined;
+  os?: string | undefined;
+  cwd?: string | undefined;
+  api_key?: string | undefined;
   created_at: number;
 }
 
 // ─── Factory ──────────────────────────────────────────────────────────────────
 
-export function createRoom(room_id: string): Room {
+export function createRoom(
+  room_id: string,
+  metadata?: {
+    user_email?: string | undefined;
+    device?: string | undefined;
+    os?: string | undefined;
+    cwd?: string | undefined;
+    api_key?: string | undefined;
+  }
+): Room {
   return {
     room_id,
     cli_connection: { socket: null, status: "disconnected" },
     web_connection: { socket: null, status: "disconnected" },
     agents: {},
+    user_email: metadata?.user_email,
+    device: metadata?.device,
+    os: metadata?.os,
+    cwd: metadata?.cwd,
+    api_key: metadata?.api_key,
     created_at: Date.now(),
   };
 }
@@ -100,6 +119,7 @@ export interface RoomStore {
   get(room_id: string): Promise<Room | null>;
   set(room: Room): Promise<void>;
   delete(room_id: string): Promise<void>;
+  list(): Promise<Room[]>;
 }
 
 // ─── In-memory fallback ───────────────────────────────────────────────────────
@@ -117,6 +137,10 @@ class InMemoryRoomStore implements RoomStore {
 
   async delete(room_id: string): Promise<void> {
     this.store.delete(room_id);
+  }
+
+  async list(): Promise<Room[]> {
+    return Array.from(this.store.values());
   }
 }
 

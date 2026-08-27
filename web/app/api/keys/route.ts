@@ -1,18 +1,16 @@
-import { auth } from "@clerk/nextjs/server";
+import { auth, currentUser } from "@clerk/nextjs/server";
 import { NextRequest, NextResponse } from "next/server";
+import jwt from "jsonwebtoken";
 
-function generateKey(): string {
-  const chars = "abcdefghijklmnopqrstuvwxyz0123456789";
-  const random = Array.from({ length: 40 }, () =>
-    chars[Math.floor(Math.random() * chars.length)]
-  ).join("");
-  return `rai_live_${random}`;
-}
+const JWT_SECRET =
+  process.env.JSON_SECRET ??
+  process.env.JWT_SECRET ??
+  "remote-ai-secret-default-key";
 
 // In-memory store — replace with DB later
 const keyStore = new Map<
   string,
-  { id: string; name: string; key: string; createdAt: string; userId: string }
+  { id: string; name: string; key: string; createdAt: string; userId: string; email: string }
 >();
 
 export async function GET() {
@@ -25,11 +23,11 @@ export async function GET() {
     (k) => k.userId === userId
   );
 
-  // Never return the full key in list — just prefix
+  // Return list with safe prefix
   const safe = userKeys.map((k) => ({
     id: k.id,
     name: k.name,
-    prefix: k.key.slice(0, 8),
+    prefix: k.key.slice(0, 16) + "...",
     createdAt: k.createdAt,
   }));
 
@@ -38,25 +36,37 @@ export async function GET() {
 
 export async function POST(req: NextRequest) {
   const { userId } = await auth();
+  const user = await currentUser().catch(() => null);
+
   if (!userId) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
   const body = await req.json().catch(() => ({}));
-  const name = (body.name as string)?.trim();
-
-  if (!name) {
-    return NextResponse.json({ error: "name is required" }, { status: 400 });
-  }
+  const name = (body.name as string)?.trim() || "CLI Key";
+  const email = user?.emailAddresses?.[0]?.emailAddress || `${userId}@user.remote-ai`;
 
   const id = `key_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
-  const key = generateKey();
+
+  // Generate JWT signed with JWT_SECRET containing email & userId
+  const jwtToken = jwt.sign(
+    {
+      email,
+      userId,
+      type: "api_key",
+      name,
+    },
+    JWT_SECRET,
+    { expiresIn: "365d" }
+  );
+
+  const key = `rai_live_${jwtToken}`;
   const createdAt = new Date().toISOString();
 
-  keyStore.set(id, { id, name, key, createdAt, userId });
+  keyStore.set(id, { id, name, key, createdAt, userId, email });
 
   // Return the full key ONCE on creation
-  return NextResponse.json({ id, name, key, createdAt }, { status: 201 });
+  return NextResponse.json({ id, name, key, email, createdAt }, { status: 201 });
 }
 
 export async function DELETE(req: NextRequest) {

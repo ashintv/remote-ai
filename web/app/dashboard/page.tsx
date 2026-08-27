@@ -10,9 +10,13 @@ import {
   Clock,
   ArrowUpRight,
   ChevronRight,
+  Wifi,
+  Folder,
+  RefreshCw,
 } from "lucide-react";
 import { AppShell } from "../components/AppShell";
 import { MOCK_SESSIONS, formatUptime, type Session } from "../lib/sessions";
+import { ConnectModal } from "../components/ConnectModal";
 
 const deviceIcons = {
   mobile: Smartphone,
@@ -21,18 +25,38 @@ const deviceIcons = {
   iot: Terminal,
 };
 
-// Mobile Table / List Row (clean device history style)
+// ─── CWD Breadcrumb for Cards ─────────────────────────────────────────────────
+
+function CwdBadge({ path }: { path?: string }) {
+  if (!path) return null;
+  const parts = path.split("/").filter(Boolean);
+  const lastDir = parts[parts.length - 1] || path;
+  const parent = path.startsWith("~")
+    ? "~/" + parts.slice(1, -1).join("/") + "/"
+    : path.startsWith("/")
+    ? "/" + parts.slice(0, -1).join("/") + "/"
+    : "";
+
+  return (
+    <div className="flex items-center gap-1 font-mono text-[11px] text-zinc-400 truncate max-w-full" title={path}>
+      <Folder size={11} className="text-zinc-500 shrink-0" />
+      {parent && <span className="text-zinc-500 truncate">{parent}</span>}
+      <span className="font-semibold text-zinc-300 shrink-0">{lastDir}</span>
+    </div>
+  );
+}
+
+// ─── Mobile Table / List Row ──────────────────────────────────────────────────
+
 function SessionTableRow({ session }: { session: Session }) {
   const [uptime, setUptime] = useState(() => formatUptime(session.startedAt));
   const DeviceIcon = deviceIcons[session.deviceType] || Monitor;
 
   useEffect(() => {
     if (session.status !== "active") return;
-
     const interval = setInterval(() => {
       setUptime(formatUptime(session.startedAt));
     }, 1000);
-
     return () => clearInterval(interval);
   }, [session.startedAt, session.status]);
 
@@ -50,12 +74,15 @@ function SessionTableRow({ session }: { session: Session }) {
             <p className="text-sm font-medium text-zinc-100 truncate group-hover:text-white">
               {session.device}
             </p>
-            <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse shrink-0" />
+            <span
+              className={`h-1.5 w-1.5 rounded-full ${
+                session.isMock ? "bg-purple-400" : "bg-emerald-400 animate-pulse"
+              } shrink-0`}
+            />
           </div>
-          <p className="text-xs text-zinc-400 truncate mt-0.5">
-            <span className="text-zinc-200 font-medium">{session.agent}</span>
-            {session.os ? ` · ${session.os}` : ""}
-          </p>
+          <div className="mt-0.5">
+            <CwdBadge path={session.cwd} />
+          </div>
         </div>
       </div>
 
@@ -65,7 +92,13 @@ function SessionTableRow({ session }: { session: Session }) {
             <Clock size={12} className="text-zinc-500" />
             <span>{uptime}</span>
           </div>
-          <span className="text-[10px] text-emerald-400 font-mono">active</span>
+          <span
+            className={`text-[10px] font-mono ${
+              session.isMock ? "text-purple-400" : "text-emerald-400"
+            }`}
+          >
+            {session.isMock ? "mock room" : "live CLI"}
+          </span>
         </div>
         <ChevronRight size={15} className="text-zinc-600 group-hover:text-zinc-400 transition-colors" />
       </div>
@@ -73,18 +106,17 @@ function SessionTableRow({ session }: { session: Session }) {
   );
 }
 
-// Desktop Square Card
+// ─── Desktop Square Card ──────────────────────────────────────────────────────
+
 function SessionSquareCard({ session }: { session: Session }) {
   const [uptime, setUptime] = useState(() => formatUptime(session.startedAt));
   const DeviceIcon = deviceIcons[session.deviceType] || Monitor;
 
   useEffect(() => {
     if (session.status !== "active") return;
-
     const interval = setInterval(() => {
       setUptime(formatUptime(session.startedAt));
     }, 1000);
-
     return () => clearInterval(interval);
   }, [session.startedAt, session.status]);
 
@@ -105,23 +137,47 @@ function SessionSquareCard({ session }: { session: Session }) {
             </span>
           </div>
 
-          <div className="flex items-center gap-1.5 px-2 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-[11px] font-medium shrink-0">
-            <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
-            <span>Active</span>
+          <div
+            className={`flex items-center gap-1.5 px-2 py-1 rounded-full text-[11px] font-medium shrink-0 border ${
+              session.isMock
+                ? "bg-purple-500/10 border-purple-500/20 text-purple-300"
+                : "bg-emerald-500/10 border-emerald-500/20 text-emerald-400"
+            }`}
+          >
+            <span
+              className={`h-1.5 w-1.5 rounded-full ${
+                session.isMock ? "bg-purple-400" : "bg-emerald-400 animate-pulse"
+              }`}
+            />
+            <span>{session.isMock ? "Mock Room" : "Live CLI"}</span>
           </div>
         </div>
 
         <h3 className="text-base font-semibold text-zinc-100 group-hover:text-white truncate">
           {session.device}
         </h3>
+
+        <div className="mt-1">
+          <CwdBadge path={session.cwd} />
+        </div>
       </div>
 
-      {/* Middle: Agent name */}
+      {/* Middle: Agent name & tags */}
       <div className="my-auto py-2">
-        <p className="text-[11px] uppercase tracking-wider text-zinc-500 font-mono">Agent</p>
-        <p className="text-lg font-medium text-zinc-200 mt-0.5 group-hover:text-white">
+        <p className="text-[11px] uppercase tracking-wider text-zinc-500 font-mono">
+          Agent Workspace
+        </p>
+        <p className="text-base font-medium text-zinc-200 mt-0.5 group-hover:text-white">
           {session.agent}
         </p>
+        <div className="flex items-center gap-1.5 mt-2">
+          <span className="px-2 py-0.5 rounded-md bg-amber-500/15 text-amber-300 text-[10px] font-mono border border-amber-500/20">
+            bob
+          </span>
+          <span className="px-2 py-0.5 rounded-md bg-indigo-500/15 text-indigo-300 text-[10px] font-mono border border-indigo-500/20">
+            agy
+          </span>
+        </div>
       </div>
 
       {/* Bottom: Time running & Open action */}
@@ -132,8 +188,11 @@ function SessionSquareCard({ session }: { session: Session }) {
         </div>
 
         <div className="flex items-center gap-1 text-zinc-400 group-hover:text-white font-medium text-xs transition-colors">
-          <span>Chat</span>
-          <ArrowUpRight size={14} className="group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform" />
+          <span>Open Chat</span>
+          <ArrowUpRight
+            size={14}
+            className="group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform"
+          />
         </div>
       </div>
     </Link>
@@ -141,36 +200,116 @@ function SessionSquareCard({ session }: { session: Session }) {
 }
 
 export default function DashboardPage() {
-  const openSessions = MOCK_SESSIONS.filter((s) => s.status === "active");
+  const [sessions, setSessions] = useState<Session[]>(MOCK_SESSIONS);
+  const [showConnectModal, setShowConnectModal] = useState(false);
+  const [isRefreshing, setIsRefreshing] = useState(false);
+
+  // Poll for active rooms from relay server (Port 4000)
+  const fetchLiveRooms = async () => {
+    try {
+      setIsRefreshing(true);
+      const savedKey = typeof window !== "undefined" ? localStorage.getItem("rai_active_api_key") : null;
+      const headers: Record<string, string> = savedKey ? { Authorization: `Bearer ${savedKey}` } : {};
+      const url = `http://localhost:4000/rooms${savedKey ? `?apiKey=${encodeURIComponent(savedKey)}` : ""}`;
+      const res = await fetch(url, { headers });
+      if (!res.ok) return;
+
+      const liveRooms = (await res.json()) as Array<{
+        room_id: string;
+        device?: string;
+        os?: string;
+        cwd?: string;
+        cli_connected: boolean;
+        web_connected: boolean;
+        agents: string[];
+        created_at: number;
+      }>;
+
+      if (Array.isArray(liveRooms)) {
+        setSessions((prev) => {
+          const liveSessions: Session[] = liveRooms.map((r) => ({
+            id: r.room_id,
+            device: r.device || `CLI Machine (${r.room_id})`,
+            deviceType: "desktop",
+            agent: r.agents.length > 0 ? r.agents.join(" & ") : "Bob & Agy (Live CLI)",
+            primaryAgent: "bob",
+            startedAt: new Date(r.created_at || Date.now()),
+            status: "active",
+            os: r.os || "macOS / Linux",
+            cwd: r.cwd || "~/workspace",
+            isMock: false,
+            roomId: r.room_id,
+          }));
+
+          // Merge: remove any older duplicates and prepend newly active rooms
+          const existingMock = prev.filter((s) => s.isMock);
+          const liveIds = new Set(liveSessions.map((l) => l.id));
+          const mockFiltered = existingMock.filter((m) => !liveIds.has(m.id));
+
+          return [...liveSessions, ...mockFiltered];
+        });
+      }
+    } catch {
+      // Local relay offline, keep existing mock sessions
+    } finally {
+      setIsRefreshing(false);
+    }
+  };
+
+  useEffect(() => {
+    void fetchLiveRooms();
+    const interval = setInterval(fetchLiveRooms, 3000); // refresh every 3s
+    return () => clearInterval(interval);
+  }, []);
+
+  const openSessions = sessions.filter((s) => s.status === "active");
+
+  const handleConnectRoom = (roomId: string, token: string) => {
+    setShowConnectModal(false);
+    void fetchLiveRooms();
+  };
 
   return (
     <AppShell>
       <div className="space-y-6">
-        {/* Minimal Header */}
-        <div className="flex items-center justify-between">
+        {/* Header */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
             <h1 className="text-2xl font-semibold tracking-tight text-white">
-              Open Sessions
+              Agent Workspaces & Rooms
             </h1>
             <p className="text-sm text-zinc-400 mt-1">
-              Select an active device session to open the agent chat.
+              Start your CLI with an API key to automatically create and join live agent sessions.
             </p>
           </div>
 
-          <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white/[0.04] border border-white/[0.08] text-xs font-mono text-zinc-300">
-            <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
-            <span>{openSessions.length} live</span>
+          <div className="flex items-center gap-2.5">
+            <button
+              onClick={() => fetchLiveRooms()}
+              className="p-2 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] text-zinc-400 hover:text-white transition-colors"
+              title="Refresh rooms"
+            >
+              <RefreshCw size={15} className={isRefreshing ? "animate-spin" : ""} />
+            </button>
+
+            <button
+              onClick={() => setShowConnectModal(true)}
+              className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white hover:bg-zinc-200 text-xs font-semibold text-black transition-colors shadow-sm"
+            >
+              <Wifi size={14} />
+              <span>Connect Live Room</span>
+            </button>
           </div>
         </div>
 
-        {/* Mobile View: Clean Device Table / List */}
+        {/* Mobile View */}
         <div className="sm:hidden rounded-2xl border border-white/[0.08] bg-[#141417] p-1.5 shadow-sm">
           {openSessions.map((session) => (
             <SessionTableRow key={session.id} session={session} />
           ))}
         </div>
 
-        {/* Desktop / Tablet View: Square Cards Grid */}
+        {/* Desktop Grid View */}
         <div className="hidden sm:grid sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-3 xl:grid-cols-4 gap-4">
           {openSessions.map((session) => (
             <SessionSquareCard key={session.id} session={session} />
@@ -180,10 +319,18 @@ export default function DashboardPage() {
         {openSessions.length === 0 && (
           <div className="flex flex-col items-center justify-center p-12 text-center rounded-2xl border border-white/[0.06] bg-[#141417]">
             <p className="text-zinc-400 text-sm">No active sessions found.</p>
-            <p className="text-zinc-600 text-xs mt-1">Start a remote agent on any connected device to see it here.</p>
+            <p className="text-zinc-600 text-xs mt-1">
+              Start the CLI with <code className="font-mono text-zinc-400">npm --prefix cli start</code> to open a room.
+            </p>
           </div>
         )}
       </div>
+
+      <ConnectModal
+        isOpen={showConnectModal}
+        onClose={() => setShowConnectModal(false)}
+        onConnectRoom={handleConnectRoom}
+      />
     </AppShell>
   );
 }

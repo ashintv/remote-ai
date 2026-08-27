@@ -15,12 +15,8 @@ const logger = new Logger(import.meta.url);
 
 // ─── Config ───────────────────────────────────────────────────────────────────
 
-const PORT = parseInt(process.env.PORT ?? "3000", 10);
-const JWT_SECRET = process.env.JSON_SECRET;
-if (!JWT_SECRET) {
-  logger.error("JSON_SECRET is not set — aborting");
-  process.exit(1);
-}
+const PORT = parseInt(process.env.PORT ?? "4000", 10);
+const JWT_SECRET = process.env.JSON_SECRET ?? process.env.JWT_SECRET ?? "remote-ai-secret-default-key";
 
 // ─── Storage ──────────────────────────────────────────────────────────────────
 
@@ -30,6 +26,19 @@ getRoomStore(redisStore ?? undefined); // initialise singleton
 // ─── HTTP app ─────────────────────────────────────────────────────────────────
 
 const app = express();
+
+// Enable CORS for web UI client
+app.use((_req, res, next) => {
+  res.setHeader("Access-Control-Allow-Origin", "*");
+  res.setHeader("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS");
+  res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization");
+  if (_req.method === "OPTIONS") {
+    res.sendStatus(204);
+    return;
+  }
+  next();
+});
+
 app.use(express.json());
 
 app.get("/health", (_req, res) => {

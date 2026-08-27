@@ -144,10 +144,21 @@ async function handleCliMessage(
 
 // ─── Connection management ────────────────────────────────────────────────────
 
+// ─── Connection management ────────────────────────────────────────────────────
+
 function handleClose(room: Room, clientType: ClientType, store: RoomStore): void {
   if (clientType === "cli") {
     room.cli_connection.status = "disconnected";
     room.cli_connection.socket = null;
+    if (room.web_connection.socket?.readyState === 1) {
+      room.web_connection.socket.send(
+        JSON.stringify({
+          type: "status_update",
+          status: "cli_disconnected",
+          room_id: room.room_id,
+        })
+      );
+    }
   } else {
     room.web_connection.status = "disconnected";
     room.web_connection.socket = null;
@@ -166,7 +177,14 @@ export function attachWebSocketServer(
   const wss = new WebSocketServer({ noServer: true });
 
   httpServer.on("upgrade", (req: IncomingMessage, socket, head) => {
-    if (req.url !== "/socket") {
+    let pathname = "";
+    try {
+      pathname = req.url ? new URL(req.url, "http://localhost").pathname : "";
+    } catch {
+      pathname = req.url?.split("?")[0] ?? "";
+    }
+
+    if (pathname !== "/socket") {
       socket.destroy();
       return;
     }
@@ -195,9 +213,23 @@ export function attachWebSocketServer(
     if (client_type === "cli") {
       room.cli_connection.socket = ws;
       room.cli_connection.status = "connected";
+      if (room.web_connection.socket?.readyState === 1) {
+        room.web_connection.socket.send(
+          JSON.stringify({
+            type: "status_update",
+            status: "cli_connected",
+            room_id: room.room_id,
+          })
+        );
+      }
     } else {
       room.web_connection.socket = ws;
       room.web_connection.status = "connected";
+
+      // If agents are already configured in the room, send config immediately to web
+      if (Object.keys(room.agents).length > 0) {
+        ws.send(JSON.stringify({ type: "agent_config", agents: room.agents }));
+      }
     }
     void store.set(room);
 
@@ -205,19 +237,30 @@ export function attachWebSocketServer(
       const data = raw.toString();
       if (client_type === "web") {
         const cliSocket = room.cli_connection.socket;
-        // permission_denied reply needs the web socket — wrap handleWebMessage
-        parseMessage(data)?.type === "prompt"
-          ? void (async () => {
-              const msg = parseMessage(data) as PromptMessage;
-              const check = checkPermission(room, msg);
-              if (!check.allowed) {
-                ws.send(JSON.stringify({ type: "permission_denied", reason: check.reason }));
-                return;
-              }
-              if (cliSocket?.readyState === 1) cliSocket.send(data);
-              else logger.warn(`[${room.room_id}] CLI not connected — prompt dropped`);
-            })()
-          : void handleWebMessage(room, data, cliSocket, store);
+        const msg = parseMessage(data);
+        if (msg?.type === "prompt") {
+          const p = msg as PromptMessage;
+          const check = checkPermission(room, p);
+          if (!check.allowed) {
+            ws.send(JSON.stringify({ type: "permission_denied", reason: check.reason }));
+            return;
+          }
+          if (cliSocket?.readyState === 1) {
+            cliSocket.send(data);
+          } else {
+            logger.warn(`[${room.room_id}] CLI not connected — prompt dropped`);
+            ws.send(
+              JSON.stringify({
+                type: "agent_error",
+                agent: p.agent,
+                session_id: p.session_id,
+                error: `Agent "${p.agent}" is offline. Connect the CLI to room "${room.room_id}" to execute commands.`,
+              })
+            );
+          }
+        } else {
+          void handleWebMessage(room, data, cliSocket, store);
+        }
       } else {
         void handleCliMessage(room, data, room.web_connection.socket, store);
       }

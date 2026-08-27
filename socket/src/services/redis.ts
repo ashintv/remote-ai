@@ -29,6 +29,15 @@ class RedisRoomStore implements RoomStore {
   async delete(room_id: string): Promise<void> {
     await this.client.del(`room:${room_id}`);
   }
+
+  async list(): Promise<Room[]> {
+    const keys = await this.client.keys("room:*");
+    if (keys.length === 0) return [];
+    const rawList = await this.client.mget(keys);
+    return rawList
+      .filter((raw): raw is string => Boolean(raw))
+      .map((raw) => JSON.parse(raw) as Room);
+  }
 }
 
 // ─── Try to connect, return null if Redis is unavailable ──────────────────────
